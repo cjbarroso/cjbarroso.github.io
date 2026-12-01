@@ -1,6 +1,34 @@
 {
   "Substack": [
     {
+      "title": "La siguiente versión",
+      "url": "https://cjbarroso.substack.com/p/la-siguiente-version",
+      "date": "2026-11-17",
+      "source": "Substack",
+      "summary": "El café se había enfriado mientras leía el anuncio."
+    },
+    {
+      "title": "Waking a Million Workflows: Six Bottlenecks on the Way to 1,400 Business Transitions per Second",
+      "url": "https://cjbarroso.substack.com/p/waking-a-million-workflows-six-bottlenecks",
+      "date": "2026-11-15",
+      "source": "Substack",
+      "summary": "How we took a self-hosted Temporal cluster on Kubernetes and Postgres from ~500 to ~1,400 cold business transitions per second, and what actually limited it at each step."
+    },
+    {
+      "title": "La última ofensiva",
+      "url": "https://cjbarroso.substack.com/p/la-ultima-ofensiva",
+      "date": "2026-11-11",
+      "source": "Substack",
+      "summary": "La paloma llegó poco antes del amanecer."
+    },
+    {
+      "title": "Crónicas de una guerra que todavía no comenzó",
+      "url": "https://cjbarroso.substack.com/p/cronicas-de-una-guerra-que-todavia",
+      "date": "2026-11-10",
+      "source": "Substack",
+      "summary": "La humanidad prepara su última ofensiva contra las máquinas. Para entender cómo llegamos hasta allí, tendremos que volver a un pasado que todavía estamos viviendo."
+    },
+    {
       "title": "La silla vacía",
       "url": "https://cjbarroso.substack.com/p/la-silla-vacia",
       "date": "2026-10-19",
