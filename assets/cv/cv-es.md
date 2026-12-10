@@ -149,6 +149,8 @@ Diseño e implementación de software para organismos públicos.
 
 ### Artículos y preprints
 
+**Barroso, C.** (2026). _The Broken Calculus of Cyber Defense: How Powerful, Open-Weight AI Models Have Transformed the Security Cost Equation_. Preprint, Zenodo. DOI: [10.5281/zenodo.25032771](https://doi.org/10.5281/zenodo.25032771)
+
 **Barroso, C.** (2025). _From Grunt Work to Governance: Re-skilling Juniors as AI Orchestrators_. Preprint, ResearchGate. DOI: [10.13140/RG.2.2.14680.97281](https://doi.org/10.13140/RG.2.2.14680.97281)
 
 **Barroso, C.** (2025). _Unlocking Creativity: A Guide to Human-AI Collaboration in Design_. Whitepaper.

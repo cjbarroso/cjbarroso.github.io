@@ -1,5 +1,12 @@
 [
   {
+    "title": "The Broken Calculus of Cyber Defense",
+    "url": "https://cjbarroso.com/assets/pdf/broken-calculus-of-cyber-defense.pdf",
+    "date": "2026-12-10",
+    "source": "Paper",
+    "summary": "How open-weight AI models made attacks cheap and defense expensive, and how to rebalance it."
+  },
+  {
     "title": "Model Context Protocol: Code Examples",
     "url": "https://www.teracloud.io/single-post/getting-started-with-mcp-a-practical-code-example",
     "date": "2025-06-24",
