@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arma la lista de /writing/ juntando Substack (via relay en Cloudflare, con API/RSS de respaldo), Medium, Blogger y los posts de writing/manual.json.
+"""Arma la lista de /writing/ juntando Substack (API, con RSS de respaldo), Medium, Blogger y los posts de writing/manual.json.
 
 Uso: python3 scripts/update_writing.py   (desde la raiz del repo)
 
@@ -19,7 +19,7 @@ import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -42,9 +42,6 @@ FEEDS = [
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 ATOM = "{http://www.w3.org/2005/Atom}"
 SNIPPET = 180
-# Worker de Cloudflare (worker/) que baja los posts de Substack y los sirve; URL publica, no es un secreto.
-SUBSTACK_RELAY = "https://substack-relay.cjbarroso.workers.dev/"
-RELAY_MAX_AGE = timedelta(hours=48)  # el cron corre cada 6 horas
 
 
 def fetch(url):
@@ -123,28 +120,11 @@ def parse_substack_api(base, source):
         offset += page
 
 
-def fetch_relay(source, base):
-    """Lee el relay de Cloudflare; si el cron del Worker lleva dias sin actualizarlo, prueba la API directa."""
-    data = json.loads(fetch(SUBSTACK_RELAY))
-    updated = datetime.fromisoformat(data["updated"].replace("Z", "+00:00"))
-    age = datetime.now(timezone.utc) - updated
-    if age > RELAY_MAX_AGE:
-        last = data.get("last_error") or {}
-        detail = f"; ultimo error del Worker ({last.get('at')}): {last.get('error')}" if last else ""
-        warn(f"{source}: el relay de Cloudflare no se actualiza hace {age.days} dias ({data['updated']}){detail}; "
-             "revisar el cron del Worker (worker/), la lista puede estar desactualizada")
-        try:
-            return parse_substack_api(base, source)
-        except Exception as exc:  # noqa: BLE001 - si la API tambien falla, sirve lo del relay
-            print(f"{source}: API directa fallo ({exc}), uso el relay viejo", file=sys.stderr)
-    return substack_items(data["posts"], source)
-
-
 def fetch_source(source, url, kind):
     if kind == "substack":
-        # Substack bloquea a GitHub Actions: primero el relay (Cloudflare Worker), despues directo.
-        attempts = [("relay", lambda: fetch_relay(source, url)),
-                    ("API", lambda: parse_substack_api(url, source)),
+        # Hubo un relay en Cloudflare Workers, pero Substack le respondia 429 (limita las IPs compartidas de Workers)
+        # y desde diciembre de 2026 la API contesta bien a GitHub Actions. Si todo falla, collect() usa feeds.json.
+        attempts = [("API", lambda: parse_substack_api(url, source)),
                     ("RSS", lambda: parse_rss(fetch(url + "/feed"), source))]
         for i, (name, run) in enumerate(attempts):
             try:
