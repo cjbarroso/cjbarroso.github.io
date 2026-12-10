@@ -24,7 +24,7 @@
     <script>
       try { var t = localStorage.getItem("theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
     </script>
-    <link rel="stylesheet" href="/assets/css/style.css?v=a2abf07e" />
+    <link rel="stylesheet" href="/assets/css/style.css?v=bc4fd240" />
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-2EV4GS2396"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -46,7 +46,12 @@
           <a href="https://www.youtube.com/@cjbarroso" rel="me noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
         </p>
       </div>
-      <div class="signal"><img src="/assets/brand/senal.svg" alt="" aria-hidden="true" /></div>
+      <!-- Mismo trazo que /assets/brand/senal.svg, pero estirado a lo ancho con alto fijo: escalado proporcional,
+           en una pantalla ancha la senal medía mas de 300px de alto y tapaba el nombre y la bajada. -->
+      <div class="signal" aria-hidden="true">
+        <svg viewBox="0 0 1080 280" preserveAspectRatio="none" focusable="false"><path d="M 0.0 192.0 L 230.0 161.0 L 399.6 183.0 L 555.1 138.0 L 754.9 171.9 L 929.9 70.0 L 1080.0 152.1 L 1080.0 280.0 L 0.0 280.0 Z" fill="#4D3942"/><path d="M 0.0 192.0 L 230.0 161.0 L 399.6 183.0 L 555.1 138.0 L 754.9 171.9 L 929.9 70.0 L 1080.0 152.1" fill="none" stroke="#C2603E" stroke-width="3" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/></svg>
+        <span class="signal-dot"></span>
+      </div>
     </header>
 
     <main id="main" class="links-wrap links-main">
