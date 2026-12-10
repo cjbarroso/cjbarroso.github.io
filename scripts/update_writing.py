@@ -4,7 +4,9 @@
 Uso: python3 scripts/update_writing.py   (desde la raiz del repo)
 
 Solo usa la libreria estandar. Reescribe lo que hay entre los marcadores
-<!-- writing:start --> y <!-- writing:end --> en writing/index.html, es/writing/index.html y zh/writing/index.html.
+<!-- writing:start --> y <!-- writing:end --> en writing/index.html, es/writing/index.html y zh/writing/index.html,
+y lo que hay entre <!-- links:start --> y <!-- links:end --> en links/index.html (la pagina de la bio de Instagram,
+solo los LINKS_MAX posts mas nuevos).
 Si un feed falla, usa lo ultimo que se bajo bien (writing/feeds.json).
 Para sumar un post que no tiene feed (LinkedIn, Teracloud, otros), agregarlo a
 writing/manual.json con title, url, date (AAAA-MM-DD) y source.
@@ -26,6 +28,10 @@ PAGES = [(ROOT / "writing" / "index.html", "en"), (ROOT / "es" / "writing" / "in
          (ROOT / "zh" / "writing" / "index.html", "zh")]
 MANUAL = ROOT / "writing" / "manual.json"
 CACHE = ROOT / "writing" / "feeds.json"
+LINKS_PAGE = ROOT / "links" / "index.html"
+LINKS_MAX = 12
+# Los links salientes de /links/ llevan UTM para que Substack, Medium, etc. muestren que la visita vino de Instagram.
+LINKS_UTM = {"utm_source": "instagram", "utm_medium": "social", "utm_campaign": "links"}
 
 FEEDS = [
     # Substack bloquea el RSS (403) desde los servidores de GitHub: se prueba primero su API.
@@ -240,6 +246,32 @@ def render(items, lang="en"):
             + "\n".join(rows) + "\n        </div>\n        ")
 
 
+def with_utm(url):
+    """Agrega los UTM a links externos; los del propio sitio quedan igual (los mide Analytics)."""
+    parts = urllib.parse.urlsplit(url)
+    if not parts.netloc or parts.netloc.endswith("cjbarroso.com"):
+        return url
+    query = urllib.parse.parse_qsl(parts.query)
+    present = {k for k, _ in query}
+    query += [(k, v) for k, v in LINKS_UTM.items() if k not in present]
+    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
+
+
+def render_links(items):
+    """Lista compacta para /links/: en espanol, sin bajada, con la fuente y la fecha."""
+    rows = []
+    for it in items[:LINKS_MAX]:
+        d = datetime.strptime(it["date"], "%Y-%m-%d")
+        when = f"{d.day:02d} {MESES[d.month - 1]} {d.year}"
+        tag = "" if is_spanish(it) else ' · <span class="lang-tag" lang="en">EN</span>'
+        rows.append(
+            f'        <article class="post">\n'
+            f'          <div class="meta"><span class="src">{html.escape(it["source"])}</span> · {when}{tag}</div>\n'
+            f'          <h4><a href="{html.escape(with_utm(it["url"]))}" rel="noopener">{html.escape(it["title"])}</a></h4>\n'
+            f'        </article>')
+    return "\n      <div class=\"links-list\">\n" + "\n".join(rows) + "\n      </div>\n      "
+
+
 def main():
     items = dedupe(collect())
     # Se renderizan todas las paginas antes de escribir ninguna, para no dejar una actualizada y otra no.
@@ -250,6 +282,11 @@ def main():
         if n != 1:
             sys.exit(f"No encontre los marcadores writing:start / writing:end en {path.relative_to(ROOT)}")
         rendered.append((path, new))
+    new, n = re.subn(r"(<!-- links:start -->).*?(<!-- links:end -->)",
+                     lambda m: m.group(1) + render_links(items) + m.group(2), LINKS_PAGE.read_text(), flags=re.S)
+    if n != 1:
+        sys.exit(f"No encontre los marcadores links:start / links:end en {LINKS_PAGE.relative_to(ROOT)}")
+    rendered.append((LINKS_PAGE, new))
     for path, new in rendered:
         path.write_text(new)
         print(f"{path.relative_to(ROOT)}: {len(items)} posts")

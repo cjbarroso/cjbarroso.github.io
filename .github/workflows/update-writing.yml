@@ -1,10 +1,10 @@
 name: Update writing
 
-# Baja los feeds (Substack, Medium, Blogger) y regenera writing/index.html.
+# Baja los feeds (Substack, Medium, Blogger) y regenera writing/index.html y links/index.html.
 # Los workflows con schedule solo corren desde la rama por defecto (main).
 on:
   schedule:
-    - cron: "0 12 * * 1" # lunes 12:00 UTC
+    - cron: "0 12 * * *" # todos los dias 12:00 UTC (la pagina /links/ de Instagram tiene que estar al dia)
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add writing/ es/writing/ zh/writing/
+          git add writing/ es/writing/ zh/writing/ links/
           git commit -m "Actualizar writing desde los feeds"
           git push
           echo "changed=true" >> "$GITHUB_OUTPUT"
