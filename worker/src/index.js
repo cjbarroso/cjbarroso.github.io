@@ -3,6 +3,8 @@
 const ARCHIVE = "https://cjbarroso.substack.com/api/v1/archive?sort=new";
 const PAGE = 12;
 const UA = "cjbarroso.com writing updater (Cloudflare Worker)";
+// Si Substack deja la conexion colgada, sin limite el runtime corta el Worker antes de que se guarde el error.
+const TIMEOUT_MS = 10000;
 
 async function refresh(env) {
   const posts = [];
@@ -12,7 +14,10 @@ async function refresh(env) {
   for (;;) {
     // El formato nuevo rechaza offset (400): la primera pagina va sin paginacion y despues con cursor.
     const q = cursor ? `&cursor=${encodeURIComponent(cursor)}` : offset ? `&offset=${offset}` : "";
-    const res = await fetch(`${ARCHIVE}&limit=${PAGE}${q}`, { headers: { "User-Agent": UA } });
+    const res = await fetch(`${ARCHIVE}&limit=${PAGE}${q}`, {
+      headers: { "User-Agent": UA },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     if (!res.ok) {
       // El detalle distingue un bloqueo de Cloudflare (cf-mitigated: challenge) de un error de la API.
       const mitigated = res.headers.get("cf-mitigated");
@@ -47,6 +52,9 @@ async function refresh(env) {
 
 // El cron corre sin nadie mirando: el error se loguea y se guarda en KV para que GET / lo muestre.
 async function refreshLogged(env) {
+  // Marca cada intento: si last_attempt avanza pero no hay posts ni error, el Worker se corta a mitad de camino;
+  // si no avanza, el cron no se esta disparando.
+  await env.SUBSTACK.put("last_attempt", new Date().toISOString());
   try {
     await refresh(env);
   } catch (err) {
@@ -76,8 +84,14 @@ export default {
         });
       }
     }
-    const lastError = await env.SUBSTACK.get("last_error");
-    if (lastError) body = JSON.stringify({ ...JSON.parse(body), last_error: JSON.parse(lastError) });
+    const [lastError, lastAttempt] = await Promise.all([env.SUBSTACK.get("last_error"), env.SUBSTACK.get("last_attempt")]);
+    if (lastError || lastAttempt) {
+      body = JSON.stringify({
+        ...JSON.parse(body),
+        ...(lastAttempt && { last_attempt: lastAttempt }),
+        ...(lastError && { last_error: JSON.parse(lastError) }),
+      });
+    }
     return new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
   },
 };
