@@ -13,7 +13,12 @@ async function refresh(env) {
     // El formato nuevo rechaza offset (400): la primera pagina va sin paginacion y despues con cursor.
     const q = cursor ? `&cursor=${encodeURIComponent(cursor)}` : offset ? `&offset=${offset}` : "";
     const res = await fetch(`${ARCHIVE}&limit=${PAGE}${q}`, { headers: { "User-Agent": UA } });
-    if (!res.ok) throw new Error(`Substack respondio ${res.status}`);
+    if (!res.ok) {
+      // El detalle distingue un bloqueo de Cloudflare (cf-mitigated: challenge) de un error de la API.
+      const mitigated = res.headers.get("cf-mitigated");
+      const text = (await res.text()).slice(0, 200).replace(/\s+/g, " ");
+      throw new Error(`Substack respondio ${res.status}${mitigated ? ` (cf-mitigated: ${mitigated})` : ""}: ${text}`);
+    }
     const data = await res.json();
     const page = Array.isArray(data) ? data : data && Array.isArray(data.posts) ? data.posts : null;
     if (!page) throw new Error("respuesta inesperada de la API de Substack");
@@ -37,11 +42,24 @@ async function refresh(env) {
   if (!posts.length) throw new Error("Substack no devolvio posts");
   // Si falla algo antes de este punto, KV conserva la ultima copia buena.
   await env.SUBSTACK.put("posts", JSON.stringify({ updated: new Date().toISOString(), posts }));
+  await env.SUBSTACK.delete("last_error");
+}
+
+// El cron corre sin nadie mirando: el error se loguea y se guarda en KV para que GET / lo muestre.
+async function refreshLogged(env) {
+  try {
+    await refresh(env);
+  } catch (err) {
+    const error = String((err && err.message) || err);
+    console.error(`refresh fallo: ${error}`);
+    await env.SUBSTACK.put("last_error", JSON.stringify({ at: new Date().toISOString(), error }));
+    throw err; // la ejecucion del cron queda marcada como fallida en el dashboard
+  }
 }
 
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(refresh(env));
+    ctx.waitUntil(refreshLogged(env));
   },
 
   async fetch(request, env) {
@@ -49,7 +67,7 @@ export default {
     let body = await env.SUBSTACK.get("posts");
     if (!body) {
       try {
-        await refresh(env);
+        await refreshLogged(env);
         body = await env.SUBSTACK.get("posts");
       } catch (err) {
         return new Response(JSON.stringify({ error: String(err.message || err) }), {
@@ -58,6 +76,8 @@ export default {
         });
       }
     }
+    const lastError = await env.SUBSTACK.get("last_error");
+    if (lastError) body = JSON.stringify({ ...JSON.parse(body), last_error: JSON.parse(lastError) });
     return new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
   },
 };

@@ -129,7 +129,9 @@ def fetch_relay(source, base):
     updated = datetime.fromisoformat(data["updated"].replace("Z", "+00:00"))
     age = datetime.now(timezone.utc) - updated
     if age > RELAY_MAX_AGE:
-        warn(f"{source}: el relay de Cloudflare no se actualiza hace {age.days} dias ({data['updated']}); "
+        last = data.get("last_error") or {}
+        detail = f"; ultimo error del Worker ({last.get('at')}): {last.get('error')}" if last else ""
+        warn(f"{source}: el relay de Cloudflare no se actualiza hace {age.days} dias ({data['updated']}){detail}; "
              "revisar el cron del Worker (worker/), la lista puede estar desactualizada")
         try:
             return parse_substack_api(base, source)
