@@ -1,6 +1,13 @@
 {
   "Substack": [
     {
+      "title": "Why Open-Weight AI Broke the Cloud Security Cost Equation",
+      "url": "https://cjbarroso.substack.com/p/why-open-weight-ai-broke-the-cloud",
+      "date": "2026-12-10",
+      "source": "Substack",
+      "summary": "and how to architect for it on AWS"
+    },
+    {
       "title": "La siguiente versión",
       "url": "https://cjbarroso.substack.com/p/la-siguiente-version",
       "date": "2026-11-17",
