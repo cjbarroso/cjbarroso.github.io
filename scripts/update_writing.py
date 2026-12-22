@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arma la lista de /writing/ juntando Substack (API, con RSS de respaldo), Medium, Blogger y los posts de writing/manual.json.
+"""Arma la lista de /writing/ juntando Substack (API, con RSS y rss2json de respaldo), Medium, Blogger y los posts de writing/manual.json.
 
 Uso: python3 scripts/update_writing.py   (desde la raiz del repo)
 
@@ -34,11 +34,13 @@ LINKS_MAX = 12
 LINKS_UTM = {"utm_source": "instagram", "utm_medium": "social", "utm_campaign": "links"}
 
 FEEDS = [
-    # Substack bloquea el RSS (403) desde los servidores de GitHub: se prueba primero su API.
+    # Substack bloquea (403) a los servidores de GitHub, tanto el RSS como la API: ver fetch_source().
     ("Substack", "https://cjbarroso.substack.com", "substack"),
     ("Medium", "https://medium.com/@carlosjosebarroso/feed", "rss"),
     ("Blogger", "https://accesibilia.blogspot.com/feeds/posts/default", "atom"),
 ]
+# Servicio externo que baja un RSS desde sus propios servidores y lo devuelve como JSON (sin clave: 10 items).
+RSS2JSON = "https://api.rss2json.com/v1/api.json?rss_url="
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 ATOM = "{http://www.w3.org/2005/Atom}"
 SNIPPET = 180
@@ -120,21 +122,46 @@ def parse_substack_api(base, source):
         offset += page
 
 
+def parse_rss2json(feed_url, source):
+    """Lee un RSS a traves de rss2json. Devuelve solo los posts mas nuevos (10 sin clave)."""
+    data = json.loads(fetch(RSS2JSON + urllib.parse.quote(feed_url, safe="")))
+    if not isinstance(data, dict) or data.get("status") != "ok":
+        detail = data.get("message") if isinstance(data, dict) else type(data).__name__
+        raise ValueError(f"respuesta inesperada de rss2json ({detail})")
+    items = []
+    for it in data.get("items") or []:
+        link = (it.get("link") or "").split("?")[0].strip()
+        pub = it.get("pubDate") or ""  # "AAAA-MM-DD HH:MM:SS" en UTC
+        if not link or not re.match(r"\d{4}-\d{2}-\d{2}", pub):
+            continue
+        items.append({"title": html.unescape(it.get("title") or "").strip(), "url": link, "date": pub[:10],
+                      "source": source, "summary": snippet(it.get("description"))})
+    return items
+
+
 def fetch_source(source, url, kind):
+    """Devuelve (items, completo). completo=False: son solo los posts mas nuevos y hay que sumarlos al cache."""
     if kind == "substack":
-        # Hubo un relay en Cloudflare Workers, pero Substack le respondia 429 (limita las IPs compartidas de Workers)
-        # y desde diciembre de 2026 la API contesta bien a GitHub Actions. Si todo falla, collect() usa feeds.json.
-        attempts = [("API", lambda: parse_substack_api(url, source)),
-                    ("RSS", lambda: parse_rss(fetch(url + "/feed"), source))]
-        for i, (name, run) in enumerate(attempts):
+        # Substack responde 403 a las IPs de GitHub Actions (API y RSS) y 429 a las de Cloudflare Workers (por eso
+        # se saco el relay). Desde una maquina comun la API y el RSS andan; en el cron termina respondiendo rss2json,
+        # que baja el RSS desde sus servidores. Si todo falla, collect() usa feeds.json.
+        attempts = [("API", lambda: parse_substack_api(url, source), True),
+                    ("RSS", lambda: parse_rss(fetch(url + "/feed"), source), True),
+                    ("rss2json", lambda: parse_rss2json(url + "/feed", source), False)]
+        for i, (name, run, complete) in enumerate(attempts):
             try:
-                return run()
+                got = run()
+                if not got:
+                    raise ValueError("sin items")
+                if i:
+                    print(f"{source}: leido por {name}")
+                return got, complete
             except Exception as exc:  # noqa: BLE001 - se prueba la siguiente via antes de rendirse
                 if i == len(attempts) - 1:
                     raise
                 print(f"{source}: {name} fallo ({exc}), pruebo {attempts[i + 1][0]}", file=sys.stderr)
     data = fetch(url)
-    return parse_rss(data, source) if kind == "rss" else parse_atom(data, source)
+    return (parse_rss(data, source) if kind == "rss" else parse_atom(data, source)), True
 
 
 def warn(msg):
@@ -155,9 +182,14 @@ def collect():
     items = []
     for source, url, kind in FEEDS:
         try:
-            got = fetch_source(source, url, kind)
+            got, complete = fetch_source(source, url, kind)
             if not got:
                 raise ValueError("feed sin items")
+            if not complete:
+                # Lista parcial: se conservan los posts del cache que no vinieron esta vez (los mas viejos).
+                urls = {it["url"] for it in got}
+                got = sorted(got + [it for it in cache.get(source, []) if it["url"] not in urls],
+                             key=lambda it: it["date"], reverse=True)
             cache[source] = got
             print(f"{source}: {len(got)} posts")
         except Exception as exc:  # noqa: BLE001 - un feed caido no debe frenar el resto
